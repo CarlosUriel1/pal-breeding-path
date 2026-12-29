@@ -1,3 +1,5 @@
+import { codedError } from '../messageCode.js';
+
 const HEADER_SIZE = 12;
 const MAX_UNCOMPRESSED_SIZE = 1024 * 1024 * 1024;
 
@@ -19,7 +21,7 @@ function oozDecompress(instance, data, rawSize) {
   if (!compressedPointer || !outputPointer) {
     if (compressedPointer) instance._free(compressedPointer);
     if (outputPointer) instance._free(outputPointer);
-    throw new Error('No hay memoria suficiente para descomprimir este guardado.');
+    throw codedError('save.noMemory');
   }
 
   try {
@@ -30,7 +32,7 @@ function oozDecompress(instance, data, rawSize) {
       outputPointer,
       rawSize
     );
-    if (result < 0) throw new Error('No se pudo descomprimir el guardado Oodle/Kraken.');
+    if (result < 0) throw codedError('save.oodleFailed');
     return instance.HEAPU8.slice(outputPointer, outputPointer + rawSize);
   } finally {
     instance._free(compressedPointer);
@@ -40,7 +42,7 @@ function oozDecompress(instance, data, rawSize) {
 
 async function inflate(bytes) {
   if (typeof DecompressionStream === 'undefined') {
-    throw new Error('Este navegador no puede descomprimir guardados PlZ. Usa Chrome o Edge reciente.');
+    throw codedError('save.plzUnsupported');
   }
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
   const reader = stream.getReader();
@@ -52,7 +54,7 @@ async function inflate(bytes) {
     total += value.byteLength;
     if (total > MAX_UNCOMPRESSED_SIZE) {
       await reader.cancel();
-      throw new Error('El guardado descomprimido supera el tamaño máximo permitido.');
+      throw codedError('save.rawTooLarge');
     }
     chunks.push(value);
   }
@@ -67,14 +69,14 @@ async function inflate(bytes) {
 
 export async function decompressPalworldSave(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-  if (bytes.byteLength < 4) throw new Error('El archivo está vacío o incompleto.');
+  if (bytes.byteLength < 4) throw codedError('save.empty');
 
   if (magicAt(bytes, 0, 4) === 'GVAS') {
     return { bytes, format: 'GVAS' };
   }
 
   if (bytes.byteLength < HEADER_SIZE) {
-    throw new Error('El archivo no contiene un encabezado de guardado válido.');
+    throw codedError('save.badHeader');
   }
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -83,12 +85,12 @@ export async function decompressPalworldSave(input) {
   const saveType = bytes[11];
 
   if (!rawSize || rawSize > MAX_UNCOMPRESSED_SIZE) {
-    throw new Error('El tamaño descomprimido declarado no es seguro o no es válido.');
+    throw codedError('save.badSize');
   }
 
   if (magic === 'PlM') {
     if (saveType !== 0x31) {
-      throw new Error(`Tipo de guardado PlM no compatible (${saveType}).`);
+      throw codedError('save.unsupportedType', `PlM ${saveType}`);
     }
     const instance = await getOozModule();
     return {
@@ -99,7 +101,7 @@ export async function decompressPalworldSave(input) {
 
   if (magic === 'PlZ') {
     if (saveType !== 0x31 && saveType !== 0x32) {
-      throw new Error(`Tipo de guardado PlZ no compatible (${saveType}).`);
+      throw codedError('save.unsupportedType', `PlZ ${saveType}`);
     }
     let output = await inflate(bytes.subarray(HEADER_SIZE));
     if (saveType === 0x32) output = await inflate(output);
@@ -107,9 +109,9 @@ export async function decompressPalworldSave(input) {
   }
 
   if (magic === 'CNK') {
-    throw new Error('Los guardados Xbox en formato CNK todavía no son compatibles.');
+    throw codedError('save.xboxUnsupported');
   }
 
-  throw new Error(`Formato de guardado no reconocido (${JSON.stringify(magic)}).`);
+  throw codedError('save.unknownFormat', JSON.stringify(magic));
 }
 

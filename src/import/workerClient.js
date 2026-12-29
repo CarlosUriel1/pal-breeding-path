@@ -1,3 +1,5 @@
+import { codedError } from '../messageCode.js';
+
 export const MAX_SAVE_FILE_SIZE = 512 * 1024 * 1024;
 const PARSE_TIMEOUT_MS = 120_000;
 
@@ -8,7 +10,7 @@ const sourceFor = (file, relativePath = null) => ({
   lastModified: file.lastModified,
 });
 
-const abortError = () => new DOMException('La importación se canceló.', 'AbortError');
+const abortError = () => new DOMException('Import cancelled.', 'AbortError');
 
 const runWorker = (message, transfers, onProgress, signal) => new Promise((resolve, reject) => {
   if (signal?.aborted) {
@@ -23,7 +25,7 @@ const runWorker = (message, transfers, onProgress, signal) => new Promise((resol
   };
   const timeout = window.setTimeout(() => {
     cleanup();
-    reject(new Error('El análisis tardó más de 120 segundos y se detuvo.'));
+    reject(codedError('save.timeout'));
   }, PARSE_TIMEOUT_MS);
   const onAbort = () => {
     cleanup();
@@ -39,20 +41,20 @@ const runWorker = (message, transfers, onProgress, signal) => new Promise((resol
     if (data?.type === 'success') finish(resolve, data.result);
     if (data?.type === 'error') finish(reject, new Error(data.message));
   };
-  worker.onerror = () => finish(reject, new Error('El lector local del guardado se detuvo inesperadamente.'));
+  worker.onerror = () => finish(reject, codedError('save.readerStopped'));
   worker.postMessage(message, transfers);
 });
 
 async function fileDescriptor(entry) {
   const file = entry?.file || entry;
   if (!file) return null;
-  if (file.size > MAX_SAVE_FILE_SIZE) throw new Error('El guardado supera el límite local de 512 MiB.');
+  if (file.size > MAX_SAVE_FILE_SIZE) throw codedError('save.tooLarge');
   const buffer = await file.arrayBuffer();
   return { buffer, source: sourceFor(file, entry?.relativePath) };
 }
 
 async function worldBundle(candidate) {
-  if (!candidate?.levelFile && !candidate?.file) throw new Error('No se recibió ningún Level.sav.');
+  if (!candidate?.levelFile && !candidate?.file) throw codedError('save.noLevel');
   const levelEntry = candidate.levelFile || candidate.file;
   const [level, meta, option, players, dimensional] = await Promise.all([
     fileDescriptor({ file: levelEntry, relativePath: candidate.relativePath }),
@@ -77,12 +79,12 @@ const transferBuffers = (bundle) => [
 ].filter(Boolean).map((descriptor) => descriptor.buffer);
 
 export async function parsePalworldSave(file, onProgress = () => {}, signal) {
-  if (!file) throw new Error('No se recibió ningún archivo.');
+  if (!file) throw codedError('save.noFile');
   if (file.size > MAX_SAVE_FILE_SIZE) {
-    throw new Error('El guardado supera el límite local de 512 MiB.');
+    throw codedError('save.tooLarge');
   }
 
-  onProgress('Leyendo el archivo…');
+  onProgress('progress.readingFile');
   const buffer = await file.arrayBuffer();
 
   return runWorker({
@@ -93,13 +95,13 @@ export async function parsePalworldSave(file, onProgress = () => {}, signal) {
 }
 
 export async function inspectPalworldWorld(candidate, onProgress = () => {}, signal) {
-  onProgress('Leyendo los archivos del mundo…');
+  onProgress('progress.readingWorldFiles');
   const bundle = await worldBundle(candidate);
   return runWorker({ type: 'inspect-world', bundle }, transferBuffers(bundle), onProgress, signal);
 }
 
 export async function parsePalworldWorld(candidate, selectedPlayerIds = [], onProgress = () => {}, signal) {
-  onProgress('Leyendo los archivos del mundo…');
+  onProgress('progress.readingWorldFiles');
   const bundle = await worldBundle(candidate);
   return runWorker(
     { type: 'parse-world', bundle, selectedPlayerIds },

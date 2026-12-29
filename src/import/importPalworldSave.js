@@ -2,6 +2,7 @@ import palsRaw from '../data/pals.json';
 import passiveNames from '../data/passive_names.json';
 import { buildSaveParser } from './gvasParser.js';
 import { decompressPalworldSave } from './saveDecompress.js';
+import { codedError } from '../messageCode.js';
 
 const pals = Object.values(palsRaw);
 const palsByCode = new Map(pals.map((pal) => [pal.key.toLocaleLowerCase('en-US'), pal]));
@@ -89,7 +90,7 @@ function collectionFromRows(parsed, decompressed, source = {}, allowEmpty = fals
   });
 
   if (!instances.length && !allowEmpty) {
-    throw new Error('El archivo se leyó, pero no contiene Pals reconocidos por esta versión de la app.');
+    throw codedError('save.noKnownPals');
   }
 
   const speciesIds = [...new Set(instances.map((pal) => pal.palId))];
@@ -115,10 +116,10 @@ function collectionFromRows(parsed, decompressed, source = {}, allowEmpty = fals
 }
 
 export async function importPalworldSaveBuffer(buffer, source = {}, onProgress = () => {}) {
-  onProgress('Descomprimiendo el guardado…');
+  onProgress('progress.decompressingSave');
   const decompressed = await decompressPalworldSave(buffer);
 
-  onProgress('Leyendo tus Pals…');
+  onProgress('progress.readingPals');
   const parsed = parser.parsePalbox(decompressed.bytes);
   return collectionFromRows(parsed, decompressed, source);
 }
@@ -130,11 +131,11 @@ async function decompressDescriptor(descriptor) {
 }
 
 async function readWorldBundle(bundle, onProgress = () => {}) {
-  if (!bundle?.level?.buffer) throw new Error('No se recibió el Level.sav del mundo.');
-  onProgress('Descomprimiendo el mundo…');
+  if (!bundle?.level?.buffer) throw codedError('save.noLevel');
+  onProgress('progress.decompressingWorld');
   const level = await decompressDescriptor(bundle.level);
 
-  onProgress('Leyendo los datos del mundo…');
+  onProgress('progress.readingWorld');
   const levelParsed = parser.parsePalbox(level.decompressed.bytes);
   const levelPlayers = parser.parseWorldPlayers(level.decompressed.bytes).players;
 
@@ -142,7 +143,7 @@ async function readWorldBundle(bundle, onProgress = () => {}) {
   // solo Level.sav es imprescindible para importar el mundo.
   const failedFiles = [];
   const descriptorPath = (descriptor) =>
-    descriptor?.source?.relativePath || descriptor?.source?.name || 'archivo desconocido';
+    descriptor?.source?.relativePath || descriptor?.source?.name || '';
 
   const savedPlayers = [];
   for (const playerDescriptor of bundle.players || []) {
@@ -230,7 +231,7 @@ async function readWorldBundle(bundle, onProgress = () => {}) {
   ).length;
   const players = [...playersByUid.values()].map((player) => ({
     id: player.id,
-    name: player.name || (player.id === normalizeUid(savedPlayers[0]?.playerUid) ? metadata.hostPlayerName : '') || 'Player',
+    name: player.name || (player.id === normalizeUid(savedPlayers[0]?.playerUid) ? metadata.hostPlayerName : '') || '',
     level: finiteNumber(player.level) ?? (player.name === metadata.hostPlayerName ? finiteNumber(metadata.hostPlayerLevel) : null),
     palCount: collection.instances.filter((pal) => pal.ownerPlayerUid === player.id).length,
     palboxContainerId: player.palboxContainerId || null,
@@ -250,7 +251,7 @@ async function readWorldBundle(bundle, onProgress = () => {}) {
 
   const world = {
     id: bundle.worldId || 'selected-world',
-    name: metadata.worldName || bundle.worldName || bundle.worldId || 'Palworld world',
+    name: metadata.worldName || bundle.worldName || '',
     timestampTicks: metadata.timestampTicks || null,
     timestamp: ticksToLocalIso(metadata.timestampTicks),
     day: finiteNumber(metadata.inGameDay) || 1,

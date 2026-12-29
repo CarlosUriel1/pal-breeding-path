@@ -13,7 +13,7 @@ self.onmessage = ({ data }) => {
     self.postMessage({
       type: 'error',
       requestId,
-      message: error instanceof Error ? error.message : 'Collection planner failed.',
+      message: error instanceof Error ? error.message : 'planner.failed',
     });
   }
 };

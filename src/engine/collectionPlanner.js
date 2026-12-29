@@ -1,27 +1,30 @@
-import { breedableIds, calculateChild, palsById } from './breeding.js';
+import { breedableIds, calculateChild, palsById, parentPool } from './breeding.js';
 
 const DEFAULT_MAX_BREEDS = 32;
-const DEFAULT_MAX_PAIRS = 20_000_000;
+const MASK_COUNT = 16;
 
 const unique = (values) => [...new Set((values || []).filter(Boolean))];
 
-const breedablePals = [...breedableIds].map((id) => palsById[id]);
-const palIndexById = new Map(breedablePals.map((pal, index) => [pal.id, index]));
-const pairWidth = breedablePals.length;
-// Espacio real de claves de estado: especies x 2 sexos x 16 máscaras de pasivas (~9504).
-// El presupuesto por defecto se deriva de ese espacio para que 'state-budget' sea
-// alcanzable: el antiguo valor fijo de 12000 lo superaba y jamás podía dispararse,
-// dejando que las búsquedas sin ruta degeneraran en millones de parejas evaluadas.
-const DEFAULT_MAX_STATES = Math.floor(pairWidth * 2 * 16 * 0.75);
-const childByMaleFemalePair = new Array(pairWidth * pairWidth);
+// Las tablas van en arreglos tipados: se consultan en cada pareja evaluada (hasta ~23 millones).
+const palIndexById = new Map(parentPool.map((pal, index) => [pal.id, index]));
+const pairWidth = parentPool.length;
+// Espacio completo de claves de estado: especies x 2 sexos x 16 máscaras de pasivas. Los
+// presupuestos por defecto lo cubren entero, así que una búsqueda sin ruta termina con
+// 'no-route' y los avisos de presupuesto solo aparecen si quien llama los reduce.
+const STATE_COUNT = pairWidth * 2 * MASK_COUNT;
+const DEFAULT_MAX_STATES = STATE_COUNT;
+const DEFAULT_MAX_PAIRS = (STATE_COUNT / 2) ** 2;
+const NO_CHILD = -1;
+const childByMaleFemalePair = new Int16Array(pairWidth * pairWidth);
 for (let maleIndex = 0; maleIndex < pairWidth; maleIndex++) {
   for (let femaleIndex = 0; femaleIndex < pairWidth; femaleIndex++) {
-    const child = calculateChild(breedablePals[maleIndex], breedablePals[femaleIndex], 'M', 'F');
-    childByMaleFemalePair[maleIndex * pairWidth + femaleIndex] = child && breedableIds.has(child.id) ? child : null;
+    const child = calculateChild(parentPool[maleIndex], parentPool[femaleIndex], 'M', 'F');
+    childByMaleFemalePair[maleIndex * pairWidth + femaleIndex] =
+      child && breedableIds.has(child.id) ? palIndexById.get(child.id) : NO_CHILD;
   }
 }
 
-const stateKey = (palIndex, gender, mask) => ((palIndex * 2 + (gender === 'F' ? 1 : 0)) * 16) + mask;
+const stateKey = (palIndex, gender, mask) => ((palIndex * 2 + (gender === 'F' ? 1 : 0)) * MASK_COUNT) + mask;
 
 class MinHeap {
   constructor(compare) {
@@ -159,8 +162,9 @@ export function findCollectionPlan({
     return mask;
   };
 
-  const desiredIdsForMask = (mask) => desired.filter((_, index) => mask & (1 << index));
-  const best = new Map();
+  const idsByMask = Array.from({ length: fullMask + 1 }, (_, mask) =>
+    desired.filter((_id, index) => mask & (1 << index)));
+  const best = new Array(STATE_COUNT);
   const heap = new MinHeap(stateCompare);
 
   for (const instance of instances || []) {
@@ -184,7 +188,7 @@ export function findCollectionPlan({
       palIndex,
       gender: instance.gender,
       mask,
-      carriedPassiveIds: desiredIdsForMask(mask),
+      carriedPassiveIds: idsByMask[mask],
       passiveIds,
       competitorPassiveIds,
       competitorCount: competitorPassiveIds.length,
@@ -196,11 +200,10 @@ export function findCollectionPlan({
       instance,
       action: null,
     };
-    const current = best.get(state.key);
-    if (isBetter(state, current)) best.set(state.key, state);
+    if (isBetter(state, best[state.key])) best[state.key] = state;
   }
 
-  for (const state of best.values()) heap.push(state);
+  for (const state of best) if (state) heap.push(state);
   if (!heap.size) return { status: 'error', reason: 'no-compatible-pals', warnings };
 
   // Distingue las deseadas ausentes de toda la colección de las que sí existen
@@ -217,8 +220,8 @@ export function findCollectionPlan({
     return { status: 'error', reason: 'passives-on-discarded', discardedPassives, warnings };
   }
 
-  const alreadyOwned = [...best.values()]
-    .filter((state) => state.palId === targetId && state.mask === fullMask)
+  const alreadyOwned = best
+    .filter((state) => state && state.palId === targetId && state.mask === fullMask)
     .sort(stateCompare)[0];
   if (alreadyOwned) {
     return finalizePlan(alreadyOwned, desired, { exploredStates: 0, evaluatedPairs: 0 }, warnings);
@@ -232,7 +235,7 @@ export function findCollectionPlan({
 
   while (heap.size) {
     const state = heap.pop();
-    if (!state || best.get(state.key) !== state || settled.has(state.key)) continue;
+    if (!state || best[state.key] !== state || settled.has(state.key)) continue;
     settled.set(state.key, state);
     settledByGender[state.gender].push(state);
 
@@ -250,42 +253,61 @@ export function findCollectionPlan({
       break;
     }
 
-    const otherGender = state.gender === 'M' ? 'F' : 'M';
-    for (const other of settledByGender[otherGender]) {
+    const stateIsMale = state.gender === 'M';
+    const candidates = settledByGender[stateIsMale ? 'F' : 'M'];
+    const stateInstanceId = state.instance?.instanceId;
+    for (let index = 0; index < candidates.length; index++) {
+      const other = candidates[index];
       evaluatedPairs++;
       if (evaluatedPairs > maxPairs) {
         budgetReason = 'pair-budget';
         break;
       }
-      if (state.instance?.instanceId && state.instance.instanceId === other.instance?.instanceId) continue;
 
-      const parentA = state.gender === 'M' ? state : other;
-      const parentB = state.gender === 'F' ? state : other;
-      const child = childByMaleFemalePair[parentA.palIndex * pairWidth + parentB.palIndex];
-      if (!child) continue;
-      const childPalIndex = palIndexById.get(child.id);
+      const childPalIndex = childByMaleFemalePair[stateIsMale
+        ? state.palIndex * pairWidth + other.palIndex
+        : other.palIndex * pairWidth + state.palIndex];
+      if (childPalIndex === NO_CHILD) continue;
 
-      const mask = parentA.mask | parentB.mask;
-      const carriedPassiveIds = desiredIdsForMask(mask);
-      // Unión de las pasivas NO deseadas de ambos padres; los padres criados ya
-      // traen las suyas propagadas en competitorPassiveIds, así que las cadenas
-      // de 2+ pasos conservan las competidoras de toda la ascendencia.
-      const competitorPassiveIds = unique([...parentA.competitorPassiveIds, ...parentB.competitorPassiveIds]);
-      const actionId = `breed-${++actionCounter}`;
       // Coste-árbol con repeticiones: cada padre suma su subárbol completo aunque se
       // comparta, lo que mantiene la monotonía del heap pero sobreestima las cruzas
       // reales (los pasos deduplicados). Por eso no sirve para podar por maxBreeds;
       // la profundidad sí es cota inferior de las cruzas reales y poda sin descartar
       // planes cuyo número deduplicado cabría.
-      const cost = parentA.cost + parentB.cost + 1;
-      const depth = Math.max(parentA.depth, parentB.depth) + 1;
+      const cost = state.cost + other.cost + 1;
+      const depth = (state.depth > other.depth ? state.depth : other.depth) + 1;
       if (depth > maxBreeds) continue;
 
+      // Casi todas las parejas pierden contra el mejor estado conocido solo por coste,
+      // profundidad o competidoras. Se descartan aquí, antes de crear ningún objeto.
+      const mask = state.mask | other.mask;
+      const maleKey = (childPalIndex * 2) * MASK_COUNT + mask;
+      const minCompetitors = Math.max(state.competitorCount, other.competitorCount);
+      const canImprove = (known) => {
+        if (!known) return true;
+        if (cost !== known.cost) return cost < known.cost;
+        if (depth !== known.depth) return depth < known.depth;
+        return minCompetitors <= known.competitorCount;
+      };
+      const improvesMale = canImprove(best[maleKey]);
+      const improvesFemale = canImprove(best[maleKey + MASK_COUNT]);
+      if (!improvesMale && !improvesFemale) continue;
+      if (stateInstanceId && stateInstanceId === other.instance?.instanceId) continue;
+
+      const parentA = stateIsMale ? state : other;
+      const parentB = stateIsMale ? other : state;
+      const carriedPassiveIds = idsByMask[mask];
+      // Unión de las pasivas NO deseadas de ambos padres; los padres criados ya
+      // traen las suyas propagadas en competitorPassiveIds, así que las cadenas
+      // de 2+ pasos conservan las competidoras de toda la ascendencia.
+      const competitorPassiveIds = unique([...parentA.competitorPassiveIds, ...parentB.competitorPassiveIds]);
+      const actionId = `breed-${++actionCounter}`;
+
       for (const childGender of ['M', 'F']) {
-        const candidateActionId = `${actionId}-${childGender}`;
+        if (!(childGender === 'M' ? improvesMale : improvesFemale)) continue;
         const candidate = {
-          key: stateKey(childPalIndex, childGender, mask),
-          palId: child.id,
+          key: childGender === 'M' ? maleKey : maleKey + MASK_COUNT,
+          palId: parentPool[childPalIndex].id,
           palIndex: childPalIndex,
           gender: childGender,
           mask,
@@ -300,15 +322,14 @@ export function findCollectionPlan({
           sourceKind: 'bred',
           instance: null,
           action: {
-            id: candidateActionId,
+            id: `${actionId}-${childGender}`,
             parentA,
             parentB,
             competitorPassiveIds,
           },
         };
-        const current = best.get(candidate.key);
-        if (isBetter(candidate, current)) {
-          best.set(candidate.key, candidate);
+        if (isBetter(candidate, best[candidate.key])) {
+          best[candidate.key] = candidate;
           heap.push(candidate);
         }
       }

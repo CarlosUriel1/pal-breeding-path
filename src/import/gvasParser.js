@@ -2,6 +2,8 @@
 // Adapted from JohnnyDalvi/Palworld_Smart_Breeder (GPL-3.0), commit cbf272a.
 // Reads the Palworld GVAS fields required by the local save/world importer.
 // Large Level.sav properties outside CharacterSaveParameterMap are skipped by size.
+import { codedError } from '../messageCode.js';
+
 export function buildSaveParser(maps) {
   const PALS = maps.PALS || {}, NAME_MAP = maps.NAME_MAP || {},
         PASV = maps.PASSIVE_INTERNAL || {}, MOVE = maps.MOVE_MAP || {};
@@ -18,7 +20,7 @@ export function buildSaveParser(maps) {
     f32() { const v = this.dv.getFloat32(this.o, true); this.o += 4; return v; }
     f64() { const v = this.dv.getFloat64(this.o, true); this.o += 8; return v; }
     skip(n) { this.o += n; }
-    bytes(n) { if (n < 0 || this.o + n > this.b.length) throw new Error('Archivo de guardado incompleto o corrupto.'); const s = this.b.subarray(this.o, this.o + n); this.o += n; return s; }
+    bytes(n) { if (n < 0 || this.o + n > this.b.length) throw codedError('save.corrupt'); const s = this.b.subarray(this.o, this.o + n); this.o += n; return s; }
     bool() { return this.u8() > 0; }
     guidHex() { let h = ''; for (let i = 0; i < 16; i++) h += this.b[this.o + i].toString(16).padStart(2, '0'); this.o += 16; return h; }
     optGuid() { if (this.u8() !== 0) this.skip(16); }
@@ -74,7 +76,7 @@ export function buildSaveParser(maps) {
       for (let i = 0; i < count; i++) { const k = propValue(r, kt, ks); const v = propValue(r, vt, vs); entries.push({ key: k, value: v }); }
       return { value: entries, type };
     }
-    throw new Error('Unknown type: ' + type);
+    throw codedError('save.unknownProperty', type);
   }
 
   function propValue(r, t, st) {
@@ -82,7 +84,7 @@ export function buildSaveParser(maps) {
     if (t === 'EnumProperty' || t === 'NameProperty') return r.fstr();
     if (t === 'IntProperty') return r.i32();
     if (t === 'BoolProperty') return r.bool();
-    throw new Error('Unknown prop_value type: ' + t);
+    throw codedError('save.unknownProperty', t);
   }
 
   function props(r) {
@@ -110,7 +112,7 @@ export function buildSaveParser(maps) {
   }
 
   function readHeader(r) {
-    if (r.i32() !== 0x53415647) throw new Error('not a GVAS file');
+    if (r.i32() !== 0x53415647) throw codedError('save.notGvas');
     r.i32(); r.i32(); r.i32();
     r.u16(); r.u16(); r.u16(); r.u32();
     r.fstr();
@@ -178,7 +180,7 @@ export function buildSaveParser(maps) {
       }
       skipProperty(r, type, size);
     }
-    throw new Error('CharacterSaveParameterMap not found');
+    throw codedError('save.noCharacters');
   }
 
   function normalizeCharacter(record, forcedLocation = null) {

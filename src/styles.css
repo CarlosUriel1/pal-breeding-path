@@ -550,7 +550,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
    badge de lado a lado en vez de dejarlo en la esquina. */
 .target-cell .pal-number { top: 5px; right: 5px; width: auto; }
 
-.empty-hero > span img { width: 84px; height: 84px; object-fit: contain; }
+.empty-hero > span img { width: 84px; height: 84px; border-radius: 50%; object-fit: contain; }
 
 .passive-modal-backdrop {
   position: fixed;
@@ -1024,6 +1024,9 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   border-radius: 10px;
   background: rgba(32, 44, 57, 0.58);
 }
+
+/* Las primeras tarjetas se ven al abrir; el resto no se maqueta hasta acercarse al hacer scroll. */
+.imported-pal-card:nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto none auto 88px; }
 
 .imported-pal-card > img { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
 .imported-pal-body { min-width: 0; flex: 1; }

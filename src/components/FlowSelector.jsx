@@ -1,16 +1,16 @@
-import { palsById } from '../engine/breeding.js';
+import { palIcon, palName, palsById } from '../engine/breeding.js';
 import { createPassiveLookup, getPassiveMeta, passiveName, rankTone } from '../data/passiveCatalog.js';
 
 const copy = {
   es: {
-    imported: 'IMPORTADOS', manual: 'MANUAL', pals: 'Pals', chooseSource: 'Elige origen',
-    importEmpty: 'IMPORTAR SAVE', target: 'OBJETIVO', chooseTarget: 'Elegir objetivo', passives: 'Pasivas deseadas', addPassive: '+ Añadir pasivas',
-    importOnly: 'Disponible con un save importado',
+    imported: 'IMPORTADOS', manual: 'MANUAL', pals: 'Pals', chooseSource: 'Elegir origen',
+    importEmpty: 'IMPORTAR GUARDADO', target: 'OBJETIVO', chooseTarget: 'Elegir objetivo', passives: 'Pasivas deseadas', addPassive: '+ Añadir pasivas',
+    importOnly: 'Disponible al importar un guardado', region: 'Pasos del plan de crianza',
   },
   en: {
     imported: 'IMPORTED', manual: 'MANUAL', pals: 'Pals', chooseSource: 'Choose source',
     importEmpty: 'IMPORT SAVE', target: 'TARGET', chooseTarget: 'Choose target', passives: 'Desired passives', addPassive: '+ Add passives',
-    importOnly: 'Available with an imported save',
+    importOnly: 'Available when you import a save', region: 'Breeding plan steps',
   },
 };
 
@@ -35,7 +35,7 @@ export default function FlowSelector({
   const passiveLookup = createPassiveLookup(customPassives);
 
   return (
-    <section className="flow-selector" aria-label="Breeding Path setup">
+    <section className="flow-selector" aria-label={text.region}>
       <div className="flow-main-row">
         <button
           type="button"
@@ -46,7 +46,7 @@ export default function FlowSelector({
           <span className="flow-icons">
             {sourceIcons.length ? sourceIcons.map((id) => {
               const pal = palsById[id];
-              return pal ? <img key={id} src={`/pals/${pal.icon}.png`} alt="" /> : null;
+              return pal ? <img key={id} src={palIcon(pal)} alt="" /> : null;
             }) : <b>+</b>}
           </span>
           <strong>{sourceCount ? `${sourceCount} ${text.pals}` : text.chooseSource}</strong>
@@ -62,9 +62,9 @@ export default function FlowSelector({
           onClick={() => onPanel('target')}
         >
           <span className="flow-icons single">
-            {targetPal ? <img src={`/pals/${targetPal.icon}.png`} alt="" /> : <b>+</b>}
+            {targetPal ? <img src={palIcon(targetPal)} alt="" /> : <b>+</b>}
           </span>
-          <strong>{targetPal?.name || text.chooseTarget}</strong>
+          <strong>{palName(targetPal, language) || text.chooseTarget}</strong>
           <small>{text.target}</small>
         </button>
       </div>

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { palsById } from '../engine/breeding.js';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { palIcon, palName, palNumber, palsById } from '../engine/breeding.js';
 import {
   createPassiveLookup,
   getPassiveMeta,
@@ -10,25 +10,29 @@ import {
 const copy = {
   es: {
     owned: 'PROPIO', bred: 'CRIAR PRIMERO', target: 'OBJETIVO',
-    step: 'Cruce', cake: 'Usa pastel especial y repite hasta conservar las pasivas marcadas.',
-    competing: 'Pasivas competidoras', level: 'Nv.', path: 'Ruta', tree: 'Árbol',
+    step: 'Cruce', cake: 'Usa Pastel especial y repite hasta conservar las pasivas marcadas.',
+    competing: 'Pasivas competidoras', level: 'Nv.', controls: 'Controles del árbol',
+    sex: { M: 'macho', F: 'hembra', unknown: 'sexo desconocido' },
     treeCaption: 'El objetivo está arriba; sigue cada rama hacia abajo hasta los Pals que ya tienes.',
-    tooDeep: 'Ruta demasiado profunda',
+    tooDeep: 'La rama es demasiado profunda para mostrarla',
     zoomIn: 'Acercar', zoomOut: 'Alejar', center: 'Centrar',
     panHint: 'Arrastra para mover · rueda para acercar o alejar',
-    location: { palbox: 'Palbox', party: 'Equipo', dimensional: 'Alm. dimensional', 'base-or-other': 'Base/otro', unknown: 'Ubicación desconocida' },
+    location: { palbox: 'Caja Pal', party: 'Grupo', dimensional: 'Almacén DimensioPal', 'base-or-other': 'Base u otro', unknown: 'Ubicación desconocida' },
   },
   en: {
     owned: 'OWNED', bred: 'BREED FIRST', target: 'TARGET',
-    step: 'Breeding step', cake: 'Use Special Cake and repeat until the marked passives are preserved.',
-    competing: 'Competing passives', level: 'Lv.', path: 'Path', tree: 'Tree',
+    step: 'Step', cake: 'Use Special Cake and repeat until the child keeps the marked passives.',
+    competing: 'Competing passives', level: 'Lv.', controls: 'Tree controls',
+    sex: { M: 'male', F: 'female', unknown: 'unknown sex' },
     treeCaption: 'The target is at the top; follow each branch down to the Pals you already own.',
-    tooDeep: 'Route too deep',
+    tooDeep: 'This branch is too deep to display',
     zoomIn: 'Zoom in', zoomOut: 'Zoom out', center: 'Center',
-    panHint: 'Drag to move · use the wheel to zoom',
-    location: { palbox: 'Palbox', party: 'Party', dimensional: 'Dimensional storage', 'base-or-other': 'Base/other', unknown: 'Unknown location' },
+    panHint: 'Drag to move · scroll to zoom',
+    location: { palbox: 'Palbox', party: 'Party', dimensional: 'Dimensional Pal Storage', 'base-or-other': 'Base or other', unknown: 'Unknown location' },
   },
 };
+
+const NO_ANCESTRY = new Set();
 
 const nodeParents = (node) => {
   const action = node?.action;
@@ -88,16 +92,16 @@ function PlanPalCard({ node, targetId, language, customPassives, passiveLookup, 
   return (
     <div className={`plan-pal-card ${kind}${isResult ? ' child-card' : ''}${treeCard ? ' tree-card' : ''}`}>
       {target && treeCard && <CrownIcon />}
-      <span className="pal-number">#{pal.index}{pal.suffix || ''}</span>
+      {palNumber(pal) && <span className="pal-number">{palNumber(pal)}</span>}
       <div className="plan-pal-main">
-        <img src={`/pals/${pal.icon}.png`} alt="" />
+        <img src={palIcon(pal)} alt="" />
         <span className="plan-pal-names">
-          <strong>{instance?.nickname || pal.name}</strong>
-          <small>{instance?.nickname ? `${pal.name} · ${secondary}` : secondary}</small>
+          <strong>{instance?.nickname || palName(pal, language)}</strong>
+          <small>{instance?.nickname ? `${palName(pal, language)} · ${secondary}` : secondary}</small>
         </span>
         <span className={`plan-sex gender${node.gender === 'F' ? ' female' : ''}`}>
           <span aria-hidden="true">{node.gender === 'M' ? '♂' : node.gender === 'F' ? '♀' : '?'}</span>
-          <span className="visually-hidden">{node.gender === 'M' ? (language === 'en' ? 'male' : 'macho') : node.gender === 'F' ? (language === 'en' ? 'female' : 'hembra') : (language === 'en' ? 'unknown sex' : 'sexo desconocido')}</span>
+          <span className="visually-hidden">{text.sex[node.gender] || text.sex.unknown}</span>
         </span>
       </div>
       <span className="plan-state-badge">{badge}</span>
@@ -113,7 +117,8 @@ function PlanPalCard({ node, targetId, language, customPassives, passiveLookup, 
   );
 }
 
-function PlanTreeNode({ ancestry = new Set(), depth = 0, ...props }) {
+// Memorizado: arrastrar o hacer zoom cambia la transformación del lienzo en cada fotograma, pero no el árbol.
+const PlanTreeNode = memo(function PlanTreeNode({ ancestry = NO_ANCESTRY, depth = 0, ...props }) {
   const parents = nodeParents(props.node);
   const text = copy[props.language] || copy.es;
   const nodeKey = props.node?.action?.id || props.node?.actionId || props.node?.instance?.instanceId || `${props.node?.palId}:${props.node?.gender}:${depth}`;
@@ -136,7 +141,7 @@ function PlanTreeNode({ ancestry = new Set(), depth = 0, ...props }) {
       )}
     </div>
   );
-}
+});
 
 const MIN_TREE_SCALE = 0.3;
 const MAX_TREE_SCALE = 2;
@@ -276,7 +281,7 @@ function InteractivePlanTree({ plan, targetId, desiredPassiveIds, language, cust
 
   return (
     <figure className="plan-tree-figure">
-      <div className="plan-tree-toolbar" aria-label={language === 'en' ? 'Tree view controls' : 'Controles de la gráfica'}>
+      <div className="plan-tree-toolbar" aria-label={text.controls}>
         <span>{text.panHint}</span>
         <div>
           <button type="button" aria-label={text.zoomOut} title={text.zoomOut} onClick={() => stepZoom(-1)}>−</button>
@@ -359,7 +364,7 @@ export default function CollectionPlanView({
           <article className="genetic-step" key={step.id || index}>
             <div className="genetic-step-head">
               <strong>{text.step} {index + 1}</strong>
-              <span>{child?.gender === 'F' ? '♀' : '♂'} {palsById[child?.palId]?.name}</span>
+              <span>{child?.gender === 'F' ? '♀' : '♂'} {palName(palsById[child?.palId], language)}</span>
             </div>
             <div className="breeding-equation">
               <PlanPalCard node={parentA} targetId={targetId} desiredPassiveIds={desiredPassiveIds} language={language} customPassives={customPassives} passiveLookup={passiveLookup} />

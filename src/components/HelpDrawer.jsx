@@ -124,7 +124,7 @@ const styles = {
     fontWeight: 800,
   },
   languageButtonActive: {
-    color: '#07150d',
+    color: 'var(--on-accent, #07150d)',
     background: palette.accent,
   },
   steps: {
@@ -169,7 +169,7 @@ const styles = {
     margin: '8px 0 0',
     paddingLeft: 9,
     borderLeft: `2px solid ${palette.target}`,
-    color: '#d7e1e9',
+    color: 'var(--note-text, #d7e1e9)',
     fontSize: 11,
     lineHeight: 1.5,
   },
@@ -218,7 +218,7 @@ const styles = {
 
 const legendColors = {
   owned: palette.accent,
-  breed: '#e3b74a',
+  breed: 'var(--breed, #e3b74a)',
   target: palette.target,
 };
 
