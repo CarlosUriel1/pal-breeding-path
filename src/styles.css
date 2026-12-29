@@ -1149,13 +1149,18 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 }
 
 @media (max-width: 900px) {
-  .sidebar { width: 100%; min-width: 0; height: 78vh; }
+  /* La altura es un minimo: si lo de encima no deja sitio a la lista, el panel crece y se
+     desplaza la pagina. Con altura fija la lista asomaba por debajo de los botones. */
+  .sidebar { width: 100%; min-width: 0; height: auto; min-height: 78vh; }
+  .panel-host, .source-panel, .target-picker, .imported-roster { flex: 1 0 auto; }
+  .imported-pal-list, .pal-grid, .target-grid { flex: 1 0 280px; }
   .main { min-height: 50vh; }
   .sidebar-header { position: sticky; top: 0; z-index: 5; background: var(--panel); }
 }
 
 @media (max-width: 520px) {
-  .sidebar-header { padding-inline: 14px; }
+  /* Sin sticky: la barra movil ya queda fija y el encabezado asomaba cortado debajo de ella. */
+  .sidebar-header { position: static; padding-inline: 14px; }
   .brand-copy h1 { font-size: 15px; }
   .flow-selector { padding-inline: 12px; }
   .flow-card { min-height: 105px; }
@@ -1467,7 +1472,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 @media (max-width: 480px) {
   .main { padding: 12px 10px; }
   .main-toolbar { margin-bottom: 12px; }
-  .sidebar { height: 72vh; }
+  .sidebar { min-height: 72vh; }
   .plan-tree-viewport { height: min(62vh, 460px); min-height: 300px; }
   .plan-tree-node > .plan-pal-card.tree-card { width: 200px; min-height: 132px; padding: 16px 12px 12px; }
   .plan-pal-card.tree-card .plan-pal-main img { width: 48px; height: 48px; }
