@@ -1,5 +1,10 @@
-// Refresca src/data/pals.json y public/pals/*.png desde palbreed.com.
+// Refresca src/data/pals.json y descarga los iconos que falten desde palbreed.com.
 // Uso: node tools/refresh-data.mjs
+//
+// palbreed.com puede ir por detrás del juego: en diciembre de 2026 no incluía los cruces de Palworld
+// 1.1. Este script reemplaza pals.json, así que después hay que ejecutar optimize-icons.mjs (convierte
+// los iconos nuevos a WebP) y update-breeding-data.mjs (repone cruces, Pals y nombres en español).
+//
 // Encuentra el chunk de datos del build actual (los nombres cambian por build),
 // lo aísla de Vue con stubs y vuelca el diccionario de pals a JSON.
 import { mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -128,7 +133,7 @@ async function worker() {
   while (queue.length) {
     const icon = queue.shift();
     const file = path.join(DEST, icon + '.png');
-    if (existsSync(file)) {
+    if (existsSync(file) || existsSync(path.join(DEST, icon + '.webp'))) {
       ok++;
       continue;
     }
@@ -146,4 +151,4 @@ await Promise.all(Array.from({ length: 8 }, worker));
 console.log('iconos:', ok, '/', icons.length, fail.length ? 'fallos: ' + fail.join(', ') : '');
 
 await rm(TMP, { recursive: true, force: true });
-console.log('listo');
+console.log('Listo. Ejecuta ahora tools/optimize-icons.mjs y tools/update-breeding-data.mjs.');
