@@ -1,5 +1,7 @@
 # Third-party notices
 
+[Español](THIRD_PARTY_NOTICES.es.md) · **English** (reference version)
+
 The code of this application is Copyright (C) 2026 CarlosUriel1 and is distributed under the
 GNU GPL v3.0 (`LICENSE`). The components below carry their own terms.
 
@@ -23,23 +25,26 @@ The app maps the parser output to its own Pal dataset and runs the parser in a W
 Vendored as a precompiled wasm+glue build (Emscripten output). The exact upstream revision was not
 recorded when the build was bundled; the C++ source is available at the upstream repository above.
 
-## PalCalc localization data
+## PalCalc data
 
 - Source: https://github.com/tylercamp/palcalc
-- Revision used: `905335b2743e5cbd3cc402099b56e0bb515d7fea`
-- Data adapted: English, Spanish and Spanish (Mexico) passive names/descriptions
+- Revision used: `a24a17b10d0a7918af57bebd437dc3de6c86ca82` (database v29, Palworld 1.1)
+- Data adapted: English, Spanish and Spanish (Mexico) passive names and descriptions; Spanish Pal names;
+  the Palworld 1.1 special breeding combos and the Pals added in `src/data/pals.json`
+- Files read: `PalCalc.Model/db.json`, `PalCalc.Model/breeding.json`
 - License: MIT (`LICENSES/palcalc-MIT.txt`)
 
 ## PalBreed (palbreed.com)
 
 - Source: https://palbreed.com/breeding-path
-- Breeding engine: `src/engine/breeding.js` is an independent reimplementation of the breeding
-  rules observed on the site (PalBreed does not publish its source code). It contains no PalBreed
-  code.
+- Breeding engine: `src/engine/breedingRules.js` and `src/engine/breeding.js` are an independent
+  reimplementation of the breeding rules observed on the site (PalBreed does not publish its source code). They contain no
+  PalBreed code.
 - Data: `src/data/pals.json` keeps only the breeding-related fields of each Pal (rank, priority,
-  elements, special combos), which are game data published by Pocketpair, obtained through
-  palbreed.com.
-- Images: the 299 Pal icons in `public/pals/` are Pocketpair artwork obtained from palbreed.com.
+  elements, special combos), which are game data published by Pocketpair. The initial data was
+  obtained through palbreed.com; the Palworld 1.1 changes come from PalCalc (see above).
+- Images: the 299 Pal icons in `public/pals/` are Pocketpair artwork obtained from palbreed.com,
+  resized and converted to WebP.
 - License: none published by PalBreed.
 
 These materials are not covered by the GPL license of this repository. They are used in this

@@ -1,3 +1,5 @@
+import { codedError } from '../messageCode.js';
+
 const DB_NAME = 'pal-breeding-path';
 const STORE_NAME = 'collections';
 const ACTIVE_KEY = 'active';
@@ -5,7 +7,7 @@ const ACTIVE_KEY = 'active';
 function openDatabase() {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB no está disponible.'));
+      reject(codedError('storage.unavailable'));
       return;
     }
 
@@ -16,7 +18,7 @@ function openDatabase() {
       }
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error('No se pudo abrir el almacenamiento local.'));
+    request.onerror = () => reject(codedError('storage.openFailed'));
   });
 }
 
@@ -28,7 +30,7 @@ async function transact(mode, operation) {
       const store = transaction.objectStore(STORE_NAME);
       const request = operation(store);
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error('Falló el almacenamiento local.'));
+      request.onerror = () => reject(codedError('storage.failed'));
     });
   } finally {
     database.close();

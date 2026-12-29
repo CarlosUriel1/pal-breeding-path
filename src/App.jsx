@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { findShortestPath, palsById } from './engine/breeding.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { findShortestPath, palIcon, palName, palsById } from './engine/breeding.js';
 import { requestCollectionPlan } from './engine/plannerClient.js';
 import { deleteCollection, loadCollection, saveCollection } from './import/collectionStore.js';
 import { availablePassivesFromCollection } from './data/passiveCatalog.js';
+import { localizeCode } from './i18n.js';
+import { codedError } from './messageCode.js';
 import CollectionPlanView from './components/CollectionPlanView.jsx';
 import FlowSelector from './components/FlowSelector.jsx';
 import HelpDrawer from './components/HelpDrawer.jsx';
@@ -38,55 +40,59 @@ const fingerprintCollection = (value) => {
 
 const copy = {
   es: {
-    subtitle: 'Ruta por especie, sexo y pasivas desde tus Pals reales',
+    subtitle: 'Rutas por especie, sexo y pasivas a partir de tus propios Pals',
     tree: 'Árbol de crianza', path: 'Ruta de crianza', saved: 'Guardadas', save: 'Guardar ruta',
-    chooseTarget: 'Elige un Pal objetivo en el panel de la izquierda.',
-    importFirst: 'Importa un guardado para calcular con ejemplares, sexo y pasivas reales.',
+    chooseTarget: 'Elige un Pal objetivo en el panel de configuración.',
+    importFirst: 'Importa un guardado para calcular con tus ejemplares, su sexo y sus pasivas.',
     chooseOwned: 'Selecciona al menos 2 especies en el modo manual.',
-    noRoute: 'No se encontró una ruta compatible con las especies, sexos y pasivas disponibles.',
-    noManualRoute: (name) => `No hay ruta de crianza posible desde tus especies hasta ${name}.`,
+    noRoute: 'No se encontró una ruta compatible con las especies, los sexos y las pasivas disponibles.',
+    noManualRoute: (name) => `No hay ninguna ruta de crianza desde tus especies hasta ${name}.`,
     planning: 'Buscando una ruta compatible…', explored: (count) => `${count || 0} estados revisados`,
     crosses: (name, count) => `${name} en ${count} cruce${count === 1 ? '' : 's'} planificado${count === 1 ? '' : 's'}`,
-    speciesOk: 'Especie objetivo', sexOk: 'Sexo compatible', passivesOk: (count) => `${count}/4 pasivas`,
+    speciesOk: 'Especie objetivo', sexOk: 'Sexos compatibles', passivesOk: (count) => `${count}/4 pasivas`,
     openMenu: 'Abrir el panel de configuración', closeMenu: 'Cerrar el panel de configuración',
-    toLight: 'Cambiar a modo día', toDark: 'Cambiar a modo noche', setup: 'Configuración',
-    probabilistic: 'Plan recomendado: la especie y el sexo son compatibles; la herencia de pasivas es probabilística. Repite cada cruce hasta conservar las pasivas indicadas.',
+    toLight: 'Cambiar a modo día', toDark: 'Cambiar a modo noche', setup: 'Configuración', language: 'Idioma',
+    probabilistic: 'Plan recomendado: la especie y los sexos son compatibles, pero la herencia de pasivas depende del azar. Repite cada cruce hasta conservar las pasivas indicadas.',
     ownedTarget: (name) => `Ya tienes un ${name} con todas las pasivas solicitadas.`,
+    ownedSpecies: (name) => `${name} ya está entre tus especies.`,
     reasons: {
-      'invalid-target': 'El objetivo no es criable con los datos locales.',
+      'invalid-target': 'El objetivo no se puede obtener por crianza.',
       'too-many-passives': 'Selecciona como máximo cuatro pasivas.',
-      'no-compatible-pals': 'El guardado no contiene una pareja de sexos compatible.',
+      'no-compatible-pals': 'El guardado no contiene una pareja de sexos compatibles.',
       'missing-passives': 'Una pasiva seleccionada ya no está disponible en la colección.',
-      'passives-on-discarded': 'Una pasiva seleccionada solo existe en ejemplares descartados (especie o sexo desconocidos).',
-      'state-budget': 'La búsqueda alcanzó su límite de estados. Reduce las pasivas seleccionadas.',
-      'pair-budget': 'La búsqueda es demasiado amplia. Reduce las pasivas seleccionadas.',
-      'no-route': 'No se encontró una ruta que transporte todas las pasivas con sexos compatibles.',
+      'passives-on-discarded': 'Una pasiva seleccionada solo existe en ejemplares descartados (de especie o sexo desconocidos).',
+      'state-budget': 'La búsqueda alcanzó su límite de estados. Selecciona menos pasivas.',
+      'pair-budget': 'La búsqueda es demasiado amplia. Selecciona menos pasivas.',
+      'breed-budget': 'La ruta encontrada necesita demasiados cruces.',
+      'no-route': 'Ninguna ruta puede reunir todas las pasivas con sexos compatibles.',
     },
   },
   en: {
-    subtitle: 'Species, sex and passive path from your real Pals',
+    subtitle: 'Paths by species, sex, and passives, built from your own Pals',
     tree: 'Breeding Tree', path: 'Breeding Path', saved: 'Saved paths', save: 'Save path',
-    chooseTarget: 'Choose a target Pal in the left panel.',
-    importFirst: 'Import a save to plan with exact individuals, sex and passives.',
+    chooseTarget: 'Choose a target Pal in the setup panel.',
+    importFirst: 'Import a save to plan with your own Pals, their sex, and their passives.',
     chooseOwned: 'Select at least 2 species in manual mode.',
-    noRoute: 'No route matches the available species, sex and passives.',
-    noManualRoute: (name) => `No breeding path is available from your species to ${name}.`,
+    noRoute: 'No path matches the available species, sexes, and passives.',
+    noManualRoute: (name) => `There is no breeding path from your species to ${name}.`,
     planning: 'Looking for a compatible path…', explored: (count) => `${count || 0} states explored`,
     crosses: (name, count) => `${name} in ${count} planned breeding step${count === 1 ? '' : 's'}`,
-    speciesOk: 'Target species', sexOk: 'Compatible sex', passivesOk: (count) => `${count}/4 passives`,
+    speciesOk: 'Target species', sexOk: 'Compatible sexes', passivesOk: (count) => `${count}/4 passives`,
     openMenu: 'Open the setup panel', closeMenu: 'Close the setup panel',
-    toLight: 'Switch to light mode', toDark: 'Switch to dark mode', setup: 'Setup',
-    probabilistic: 'Recommended plan: species and sex are compatible; passive inheritance is probabilistic. Repeat each step until the marked passives are preserved.',
+    toLight: 'Switch to light mode', toDark: 'Switch to dark mode', setup: 'Setup', language: 'Language',
+    probabilistic: 'Recommended plan: species and sexes are compatible, but passive inheritance is down to chance. Repeat each step until the child keeps the marked passives.',
     ownedTarget: (name) => `You already own a ${name} with every requested passive.`,
+    ownedSpecies: (name) => `${name} is already among your species.`,
     reasons: {
-      'invalid-target': 'The selected target is not breedable with the local data.',
+      'invalid-target': 'The selected target cannot be obtained by breeding.',
       'too-many-passives': 'Select no more than four passives.',
-      'no-compatible-pals': 'The save does not contain a compatible pair of sexes.',
+      'no-compatible-pals': 'The save does not contain a pair of compatible sexes.',
       'missing-passives': 'A selected passive is no longer available in the collection.',
-      'passives-on-discarded': 'A selected passive only exists on discarded pals (unknown species or sex).',
+      'passives-on-discarded': 'A selected passive only exists on discarded Pals (unknown species or sex).',
       'state-budget': 'The search reached its state limit. Select fewer passives.',
       'pair-budget': 'The search is too broad. Select fewer passives.',
-      'no-route': 'No route can carry every passive with compatible sexes.',
+      'breed-budget': 'The path found needs too many breeding steps.',
+      'no-route': 'No path can combine every passive with compatible sexes.',
     },
   },
 };
@@ -116,15 +122,19 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
   // En el layout apilado (movil/tablet) el resultado queda bajo el pliegue: al
   // elegir objetivo hay que traerlo a la vista o parece que no pasa nada. En ese
   // ancho tambien se pliega el panel lateral, que es lo que deja el plan arriba.
-  const chooseTarget = (id) => {
+  const chooseTarget = useCallback((id) => {
     pendingScroll.current = true;
     scrollAttempts.current = 0;
     setTarget(id);
     if (window.matchMedia('(max-width: 900px)').matches) setSidebarOpen(false);
-  };
+  }, []);
 
   // El scroll va en un efecto (no en requestAnimationFrame, que no se dispara si
   // la pestana esta oculta) y solo tras una eleccion del usuario, nunca al cargar.
@@ -200,21 +210,22 @@ export default function App() {
       .then((result) => setPlanning({ status: result.status, result, progress: result.stats || null, error: '' }))
       .catch((error) => {
         if (error?.name !== 'AbortError') {
-          setPlanning({ status: 'error', result: null, progress: null, error: error.message });
+          setPlanning({ status: 'error', result: null, progress: null, error: error.message || 'planner.failed' });
         }
       });
     return () => controller.abort();
   }, [sourceMode, collection, target, desiredPassiveIds]);
 
-  const toggleOwned = (id) => setOwned((current) => {
+  const toggleOwned = useCallback((id) => setOwned((current) => {
     const next = new Set(current);
     next.has(id) ? next.delete(id) : next.add(id);
     return next;
-  });
+  }), []);
+  const clearOwned = useCallback(() => setOwned(new Set()), []);
 
   const importCollection = async (nextCollection) => {
     const species = nextCollection.speciesIds.filter((id) => palsById[id]);
-    if (!species.length) throw new Error(language === 'en' ? 'No compatible species were found.' : 'No se encontraron especies compatibles.');
+    if (!species.length) throw codedError('save.noKnownPals');
     const normalized = { ...nextCollection, schemaVersion: 2 };
     await saveCollection(normalized);
     collectionEpoch.current += 1;
@@ -270,6 +281,7 @@ export default function App() {
   };
 
   const targetPal = target ? palsById[target] : null;
+  const targetName = palName(targetPal, language);
   const planErrorReason = planning.result?.reason;
 
   return (
@@ -288,7 +300,7 @@ export default function App() {
           <span aria-hidden="true" />
           <span aria-hidden="true" />
         </button>
-        <strong>{targetPal ? targetPal.name : text.setup}</strong>
+        <strong>{targetName || text.setup}</strong>
       </div>
 
       <aside className="sidebar" id="sidebar-panel">
@@ -298,7 +310,7 @@ export default function App() {
             <p>{text.subtitle}</p>
           </div>
           <div className="header-actions">
-            <div className="language-switch" role="group" aria-label="Language">
+            <div className="language-switch" role="group" aria-label={text.language}>
               {['es', 'en'].map((locale) => (
                 <button key={locale} type="button" className={language === locale ? 'active' : ''} onClick={() => setLanguage(locale)}>
                   {locale.toUpperCase()}
@@ -342,7 +354,7 @@ export default function App() {
               onClearCollection={clearCollection}
               owned={owned}
               onToggleOwned={toggleOwned}
-              onClearOwned={() => setOwned(new Set())}
+              onClearOwned={clearOwned}
               language={language}
               customPassives={customPassives}
             />
@@ -376,20 +388,20 @@ export default function App() {
             collectionImportedAt={collection?.importedAt || null}
           />
         ) : !targetPal ? (
-          <div className="empty-state empty-hero"><span><img src="/pals/T_SkyDragon_icon_normal.png" alt="" /></span><strong>{text.chooseTarget}</strong></div>
+          <div className="empty-state empty-hero"><span><img src="/pals/T_SkyDragon_icon_normal.webp" alt="" /></span><strong>{text.chooseTarget}</strong></div>
         ) : sourceMode === 'import' && !collection ? (
           <div className="empty-state empty-hero"><span>📁</span><strong>{text.importFirst}</strong></div>
         ) : sourceMode === 'import' && planning.status === 'planning' ? (
           <div className="planning-state"><span className="spinner" /><div>{text.planning}<small>{text.explored(planning.progress?.exploredStates)}</small></div></div>
         ) : sourceMode === 'import' && planning.status === 'error' ? (
-          <div className="empty-state empty-hero"><span>⚠</span><strong>{planning.error || text.reasons[planErrorReason] || text.noRoute}</strong></div>
+          <div className="empty-state empty-hero"><span>⚠</span><strong>{planning.error ? localizeCode(planning.error, language, localizeCode('planner.failed', language)) : text.reasons[planErrorReason] || text.noRoute}</strong></div>
         ) : sourceMode === 'manual' && owned.size < 2 && !owned.has(target) ? (
           <div className="empty-state empty-hero"><span>＋</span><strong>{text.chooseOwned}</strong></div>
         ) : sourceMode === 'manual' && !manualResult ? (
-          <div className="empty-state empty-hero"><span>⚠</span><strong>{text.noManualRoute(targetPal.name)}</strong></div>
+          <div className="empty-state empty-hero"><span>⚠</span><strong>{text.noManualRoute(targetName)}</strong></div>
         ) : sourceMode === 'import' && currentPlan ? (
           <>
-            <div className="result-summary"><span className="score">{text.crosses(targetPal.name, currentPlan.breedingCount)}</span></div>
+            <div className="result-summary"><span className="score">{text.crosses(targetName, currentPlan.breedingCount)}</span></div>
             <div className="result-criteria">
               <span className="criterion ok">✓ {text.speciesOk}</span>
               <span className="criterion ok">✓ {text.sexOk}</span>
@@ -397,16 +409,16 @@ export default function App() {
             </div>
             {desiredPassiveIds.length > 0 && currentPlan.breedingCount > 0 && <div className="plan-warning">{text.probabilistic}</div>}
             {currentPlan.breedingCount === 0 && view === 'path' ? (
-              <div className="already-owned"><img src={`/pals/${targetPal.icon}.png`} alt="" />{text.ownedTarget(targetPal.name)}</div>
+              <div className="already-owned"><img src={palIcon(targetPal)} alt="" />{text.ownedTarget(targetName)}</div>
             ) : (
               <CollectionPlanView plan={currentPlan} targetId={target} desiredPassiveIds={desiredPassiveIds} language={language} customPassives={customPassives} view={view} />
             )}
           </>
         ) : manualResult ? (
           <>
-            <div className="result-summary"><span className="score">{text.crosses(targetPal.name, manualResult.steps.length)}</span></div>
+            <div className="result-summary"><span className="score">{text.crosses(targetName, manualResult.steps.length)}</span></div>
             {manualResult.steps.length === 0 && view === 'path' ? (
-              <div className="already-owned"><img src={`/pals/${targetPal.icon}.png`} alt="" />{text.ownedTarget(targetPal.name)}</div>
+              <div className="already-owned"><img src={palIcon(targetPal)} alt="" />{text.ownedSpecies(targetName)}</div>
             ) : view === 'path' ? <PathView steps={manualResult.steps} language={language} /> : <TreeView tree={manualResult.tree} language={language} />}
           </>
         ) : null}

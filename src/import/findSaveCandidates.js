@@ -30,7 +30,7 @@ export function findLevelSaveCandidates(files) {
         relativePath,
         worldPath,
         worldId: worldParts.at(-1) || 'selected-world',
-        worldName: worldParts.at(-1) || 'Mundo seleccionado',
+        worldName: worldParts.at(-1) || '',
         lastModified: file.lastModified || 0,
       };
     })

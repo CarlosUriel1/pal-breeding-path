@@ -1,20 +1,20 @@
-import { useMemo, useState } from 'react';
-import { breedingPool } from '../engine/breeding.js';
+import { memo, useMemo, useState } from 'react';
+import { breedingPool, comparePals, palIcon, palName, palNumber, palSearchTerms } from '../engine/breeding.js';
 import { normalizeText } from '../data/passiveCatalog.js';
 
-const allPals = [...breedingPool].sort((a, b) => a.index - b.index || a.name.localeCompare(b.name));
+const allPals = [...breedingPool].sort(comparePals);
 
 const copy = {
   es: { title: 'Elige el Pal objetivo', search: 'Buscar Pal objetivo…' },
-  en: { title: 'Choose the target Pal', search: 'Search target Pal…' },
+  en: { title: 'Choose the target Pal', search: 'Search for a target Pal…' },
 };
 
-export default function TargetPicker({ target, onSetTarget, language }) {
+export default memo(function TargetPicker({ target, onSetTarget, language }) {
   const text = copy[language] || copy.es;
   const [query, setQuery] = useState('');
   const filtered = useMemo(() => {
-    const needle = normalizeText(query);
-    return needle ? allPals.filter((pal) => normalizeText(`${pal.name} #${pal.index}${pal.suffix || ''} ${pal.index}${pal.suffix || ''}`).includes(needle)) : allPals;
+    const needle = normalizeText(query.trim());
+    return needle ? allPals.filter((pal) => normalizeText(palSearchTerms(pal)).includes(needle)) : allPals;
   }, [query]);
 
   return (
@@ -35,12 +35,12 @@ export default function TargetPicker({ target, onSetTarget, language }) {
             aria-pressed={target === pal.id}
             onClick={() => onSetTarget(pal.id)}
           >
-            <span className="pal-number">#{pal.index}{pal.suffix || ''}</span>
-            <img src={`/pals/${pal.icon}.png`} alt={pal.name} loading="lazy" />
-            <span>{pal.name}</span>
+            {palNumber(pal) && <span className="pal-number">{palNumber(pal)}</span>}
+            <img src={palIcon(pal)} alt="" loading="lazy" />
+            <span>{palName(pal, language)}</span>
           </button>
         ))}
       </div>
     </section>
   );
-}
+});

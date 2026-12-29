@@ -1,3 +1,5 @@
+import { parseMessageCode } from './messageCode.js';
+
 export const DEFAULT_LOCALE = 'es';
 
 export const SUPPORTED_LOCALES = Object.freeze(['es', 'en']);
@@ -20,9 +22,9 @@ export const messages = Object.freeze({
           number: '1',
           title: 'Importar guardado',
           body:
-            'Elige tu carpeta SaveGames o un archivo Level.sav. La aplicación lee las especies, el sexo y las pasivas disponibles para formar tu colección de origen.',
+            'Elige tu carpeta SaveGames o un archivo Level.sav. La aplicación lee la especie, el sexo y las pasivas de cada Pal para formar tu colección de origen.',
           note:
-            'La lectura es local y de solo lectura: el archivo no se sube ni se modifica. Si no quieres importar, “Seleccionar manualmente” calcula solo por especies.',
+            'El archivo se lee en tu dispositivo: no se sube ni se modifica. Si no quieres importar, “Seleccionar manualmente” calcula solo por especies.',
         },
         {
           number: '2',
@@ -32,23 +34,23 @@ export const messages = Object.freeze({
         },
         {
           number: '3',
-          title: 'Pasivas (máx. 4)',
+          title: 'Pasivas (máximo 4)',
           body:
             'Elige hasta cuatro pasivas deseadas para el resultado final. La búsqueda acepta sus nombres en español e inglés y solo muestra las que existen en tu colección.',
           note:
-            '“Añadir traducciones JSON” permite cargar nombres propios o corregidos. La cobertura de la ruta no garantiza la herencia en un huevo concreto y esta versión no optimiza IV de HP, ATK o DEF.',
+            '“Añadir traducciones JSON” permite cargar nombres propios o corregidos. Que la ruta incluya una pasiva no garantiza que un huevo concreto la herede, y esta versión no optimiza los IV de PV, ataque y defensa.',
         },
         {
           number: '4',
           title: 'Leer la ruta',
           body:
-            'En Ruta de crianza, sigue cada ecuación padre + madre → hijo. En Árbol de crianza, sigue las dependencias desde los Pals propios hasta el objetivo. La cifra cuenta cruces exitosos, no huevos esperados: respeta el sexo y conserva las pasivas marcadas.',
+            'En “Ruta de crianza”, sigue cada cruce padre + madre → hijo. En “Árbol de crianza”, el objetivo está arriba y cada rama baja hasta los Pals que ya tienes. La cifra cuenta cruces exitosos, no huevos: respeta el sexo indicado y conserva las pasivas marcadas.',
         },
         {
           number: '5',
           title: 'Guardar y reutilizar',
           body:
-            'Cuando exista una solución, usa “Guardar ruta”. La pestaña Guardadas conserva el objetivo y las pasivas en este navegador; una ruta importada se vuelve a calcular con la misma colección original.',
+            'Cuando haya una solución, usa “Guardar ruta”. “Guardadas” conserva el objetivo y las pasivas en este navegador. Una ruta creada desde un guardado se vuelve a calcular al abrirla y necesita la misma colección.',
         },
       ],
       legendTitle: 'Estados del árbol',
@@ -56,30 +58,69 @@ export const messages = Object.freeze({
         {
           key: 'owned',
           label: 'PROPIO',
-          englishLabel: 'OWNED',
           description:
-            'Un Pal que ya está en tu colección. Usa la copia y el sexo indicados.',
+            'Un Pal que ya está en tu colección. Usa el ejemplar y el sexo indicados.',
         },
         {
           key: 'breed',
           label: 'CRIAR PRIMERO',
-          englishLabel: 'BREED FIRST',
           description:
             'Un Pal intermedio que debes obtener antes de continuar con el siguiente cruce.',
         },
         {
           key: 'target',
           label: 'OBJETIVO',
-          englishLabel: 'TARGET',
           description: 'El Pal final que elegiste, con las pasivas que debes conservar.',
         },
       ],
       sexTitle: 'Sexo y herencia',
       sexBody:
-        'Los cruces normales necesitan progenitores de sexo opuesto. ♂ indica macho y ♀ indica hembra. Las pasivas mostradas son las que conviene conservar, pero su transmisión depende de cada tirada de crianza.',
+        'Cada cruce necesita un macho (♂) y una hembra (♀). Las pasivas mostradas son las que conviene conservar, pero que el hijo las herede depende del azar en cada huevo.',
       privacyTitle: 'Privacidad local',
       privacyBody:
-        'Tus guardados se procesan en este navegador y no se envían a un servidor. La colección y las rutas pueden guardarse en el almacenamiento local del navegador; puedes borrarlas desde la aplicación o limpiando los datos del sitio.',
+        'Tus guardados se procesan en este navegador y no se envían a ningún servidor. La colección y las rutas se conservan en el almacenamiento local; puedes borrarlas desde la aplicación o eliminando los datos del sitio.',
+    },
+    // Avisos que llegan como código desde los workers y el almacenamiento (ver messageCode.js).
+    progress: {
+      readingFile: 'Leyendo el archivo…',
+      readingWorldFiles: 'Leyendo los archivos del mundo…',
+      decompressingSave: 'Descomprimiendo el guardado…',
+      decompressingWorld: 'Descomprimiendo el mundo…',
+      readingPals: 'Leyendo tus Pals…',
+      readingWorld: 'Leyendo los datos del mundo…',
+    },
+    save: {
+      noFile: 'No se recibió ningún archivo.',
+      noLevel: 'No se recibió ningún Level.sav.',
+      unreadable: 'No se pudo leer el guardado.',
+      tooLarge: 'El guardado supera el límite de 512 MiB.',
+      timeout: 'El análisis tardó más de 120 segundos y se detuvo.',
+      readerStopped: 'El lector del guardado se detuvo de forma inesperada.',
+      noKnownPals: 'El archivo se leyó, pero no contiene Pals que esta versión de la aplicación reconozca.',
+      noMemory: 'No hay memoria suficiente para descomprimir este guardado.',
+      oodleFailed: 'No se pudo descomprimir el guardado (Oodle/Kraken).',
+      plzUnsupported: 'Este navegador no puede descomprimir guardados PlZ. Actualízalo o usa una versión reciente de Chrome o Edge.',
+      rawTooLarge: 'El guardado descomprimido supera el tamaño máximo permitido.',
+      empty: 'El archivo está vacío o incompleto.',
+      badHeader: 'El archivo no tiene un encabezado de guardado válido.',
+      badSize: 'El archivo declara un tamaño descomprimido no válido.',
+      unsupportedType: 'Tipo de guardado no compatible ({detail}).',
+      xboxUnsupported: 'Los guardados de Xbox en formato CNK todavía no son compatibles.',
+      unknownFormat: 'Formato de guardado no reconocido ({detail}).',
+      corrupt: 'El archivo de guardado está incompleto o dañado.',
+      unknownProperty: 'El guardado contiene un tipo de dato desconocido ({detail}). Puede ser de una versión más reciente de Palworld.',
+      notGvas: 'El archivo no es un guardado de Palworld.',
+      noCharacters: 'El archivo no contiene los Pals del mundo. Elige Level.sav.',
+    },
+    storage: {
+      unavailable: 'El navegador no permite guardar la colección (IndexedDB no está disponible).',
+      openFailed: 'No se pudo abrir el almacenamiento del navegador.',
+      failed: 'No se pudo usar el almacenamiento del navegador.',
+    },
+    planner: {
+      failed: 'El planificador falló. Vuelve a intentarlo.',
+      stopped: 'El planificador se detuvo de forma inesperada.',
+      unreadable: 'El planificador devolvió un resultado que no se puede leer.',
     },
   },
   en: {
@@ -99,9 +140,9 @@ export const messages = Object.freeze({
           number: '1',
           title: 'Import save',
           body:
-            'Choose your SaveGames folder or a Level.sav file. The app reads the available species, sex, and passives to build your source collection.',
+            'Choose your SaveGames folder or a Level.sav file. The app reads the species, sex, and passives of every Pal to build your source collection.',
           note:
-            'Reading is local and read-only: the file is neither uploaded nor modified. If you do not want to import, “Select manually” plans by species only.',
+            'The file is read on your device: it is never uploaded or modified. If you prefer not to import, “Select manually” plans by species only.',
         },
         {
           number: '2',
@@ -111,23 +152,23 @@ export const messages = Object.freeze({
         },
         {
           number: '3',
-          title: 'Passives (max. 4)',
+          title: 'Passives (up to 4)',
           body:
-            'Choose up to four desired passives for the final result. Search accepts English and Spanish names and only lists passives present in your collection.',
+            'Choose up to four passives for the final Pal. Search accepts English and Spanish names and only lists passives present in your collection.',
           note:
-            '“Add JSON translations” loads custom or corrected names. Route coverage does not guarantee inheritance in a particular egg, and this version does not optimize HP, ATK, or DEF IVs.',
+            '“Add JSON translations” loads custom or corrected names. A passive being on the path does not guarantee that a given egg inherits it, and this version does not optimize HP, Attack, or Defense IVs.',
         },
         {
           number: '4',
-          title: 'Read the route',
+          title: 'Read the path',
           body:
-            'In Breeding Path, follow each parent + parent → child equation. In Breeding Tree, follow dependencies from owned Pals to the target. The count means successful steps, not expected eggs: respect sex and preserve the marked passives.',
+            'In “Breeding Path”, follow each father + mother → child step. In “Breeding Tree”, the target is at the top and each branch leads down to Pals you already own. The number counts successful steps, not eggs: match the sex shown and keep the marked passives.',
         },
         {
           number: '5',
           title: 'Save and reuse',
           body:
-            'When a solution exists, use “Save path”. The Saved paths tab keeps the target and passives in this browser; an imported path is recalculated with the same original collection.',
+            'When there is a solution, use “Save path”. “Saved paths” keeps the target and passives in this browser. A path created from a save is recalculated when you open it and needs the same collection.',
         },
       ],
       legendTitle: 'Tree states',
@@ -135,35 +176,72 @@ export const messages = Object.freeze({
         {
           key: 'owned',
           label: 'OWNED',
-          spanishLabel: 'PROPIO',
           description:
-            'A Pal already in your collection. Use the indicated copy and sex.',
+            'A Pal already in your collection. Use the exact Pal and sex shown.',
         },
         {
           key: 'breed',
           label: 'BREED FIRST',
-          spanishLabel: 'CRIAR PRIMERO',
           description:
-            'An intermediate Pal you must obtain before continuing to the next breeding step.',
+            'An intermediate Pal you must breed before moving on to the next step.',
         },
         {
           key: 'target',
           label: 'TARGET',
-          spanishLabel: 'OBJETIVO',
-          description: 'The final Pal you selected, with the passives you need to preserve.',
+          description: 'The final Pal you chose, with the passives you need to keep.',
         },
       ],
       sexTitle: 'Sex and inheritance',
       sexBody:
-        'Normal breeding steps need parents of opposite sexes. ♂ means male and ♀ means female. The displayed passives are the ones to preserve, but their transfer depends on each breeding roll.',
+        'Every breeding step needs a male (♂) and a female (♀). The passives shown are the ones to keep, but whether the child inherits them is down to chance with each egg.',
       privacyTitle: 'Local privacy',
       privacyBody:
-        'Your saves are processed in this browser and are not sent to a server. The collection and paths may be stored in browser-local storage; you can remove them in the app or by clearing this site’s data.',
+        'Your saves are processed in this browser and are never sent to a server. The collection and paths are kept in local storage; you can delete them in the app or by clearing this site’s data.',
+    },
+    // Codes sent by the workers and the storage layer (see messageCode.js).
+    progress: {
+      readingFile: 'Reading the file…',
+      readingWorldFiles: 'Reading the world files…',
+      decompressingSave: 'Decompressing the save…',
+      decompressingWorld: 'Decompressing the world…',
+      readingPals: 'Reading your Pals…',
+      readingWorld: 'Reading the world data…',
+    },
+    save: {
+      noFile: 'No file was received.',
+      noLevel: 'No Level.sav was received.',
+      unreadable: 'The save could not be read.',
+      tooLarge: 'The save is over the 512 MiB limit.',
+      timeout: 'Parsing took more than 120 seconds and was stopped.',
+      readerStopped: 'The save reader stopped unexpectedly.',
+      noKnownPals: 'The file was read, but it has no Pals that this version of the app recognizes.',
+      noMemory: 'There is not enough memory to decompress this save.',
+      oodleFailed: 'The save could not be decompressed (Oodle/Kraken).',
+      plzUnsupported: 'This browser cannot decompress PlZ saves. Update it or use a recent version of Chrome or Edge.',
+      rawTooLarge: 'The decompressed save is over the maximum allowed size.',
+      empty: 'The file is empty or incomplete.',
+      badHeader: 'The file does not have a valid save header.',
+      badSize: 'The file declares an invalid decompressed size.',
+      unsupportedType: 'Unsupported save type ({detail}).',
+      xboxUnsupported: 'Xbox saves in CNK format are not supported yet.',
+      unknownFormat: 'Unrecognized save format ({detail}).',
+      corrupt: 'The save file is incomplete or damaged.',
+      unknownProperty: 'The save contains an unknown data type ({detail}). It may come from a newer version of Palworld.',
+      notGvas: 'The file is not a Palworld save.',
+      noCharacters: 'The file does not contain the world’s Pals. Choose Level.sav.',
+    },
+    storage: {
+      unavailable: 'This browser does not allow saving the collection (IndexedDB is unavailable).',
+      openFailed: 'The browser storage could not be opened.',
+      failed: 'The browser storage could not be used.',
+    },
+    planner: {
+      failed: 'The planner failed. Please try again.',
+      stopped: 'The planner stopped unexpectedly.',
+      unreadable: 'The planner returned an unreadable result.',
     },
   },
 });
-
-export const dictionary = messages;
 
 export function normalizeLocale(locale) {
   const candidate = String(locale || DEFAULT_LOCALE).toLowerCase().split('-')[0];
@@ -188,4 +266,12 @@ export function translate(locale, key, values = {}) {
 export function createTranslator(locale) {
   const normalized = normalizeLocale(locale);
   return (key, values) => translate(normalized, key, values);
+}
+
+// Traduce un aviso codificado. Si no es un código conocido (por ejemplo, un error del navegador),
+// devuelve fallback para no mostrar texto técnico en otro idioma.
+export function localizeCode(value, locale, fallback = '') {
+  const { code, detail } = parseMessageCode(value);
+  const message = translate(locale, code, { detail });
+  return typeof message === 'string' && message !== code ? message : fallback;
 }

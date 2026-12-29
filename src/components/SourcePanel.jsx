@@ -5,12 +5,12 @@ import PalPicker from './PalPicker.jsx';
 
 const copy = {
   es: {
-    manual: 'Seleccionar manualmente', import: 'Importar save',
-    manualNote: 'Modo rápido por especies. Para sexo y pasivas usa un guardado importado.',
+    manual: 'Seleccionar manualmente', import: 'Importar guardado', region: 'Origen de los Pals',
+    manualNote: 'Modo rápido que solo tiene en cuenta las especies. Para incluir sexo y pasivas, importa un guardado.',
   },
   en: {
-    manual: 'Select manually', import: 'Import save',
-    manualNote: 'Quick species-only mode. Import a save to use exact sex and passives.',
+    manual: 'Select manually', import: 'Import save', region: 'Pal source',
+    manualNote: 'Quick mode that only considers species. Import a save to include sex and passives.',
   },
 };
 
@@ -30,7 +30,7 @@ export default function SourcePanel({
   const [importBusy, setImportBusy] = useState(false);
   return (
     <div className="source-panel">
-      <div className="source-tabs" role="group" aria-label="Pal source">
+      <div className="source-tabs" role="group" aria-label={text.region}>
         <button
           type="button"
           className={sourceMode === 'manual' ? 'active' : ''}
@@ -72,12 +72,8 @@ export default function SourcePanel({
         <>
           <p className="manual-note">{text.manualNote}</p>
           <PalPicker
-            mode="owned"
             owned={owned}
-            target={null}
-            collection={null}
             onToggleOwned={onToggleOwned}
-            onSetTarget={() => {}}
             onClearOwned={onClearOwned}
             language={language}
           />

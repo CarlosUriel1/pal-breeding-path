@@ -3,18 +3,22 @@
     {
       "id": "CraftSpeed_up2",
       "en": "Artisan",
-      "es": "Espíritu artesano",
+      "es": "Maestría",
+      "esMX": "Espíritu artesano",
       "descriptionEn": "Work Speed +50%",
-      "descriptionEs": "Velocidad de trabajo +50%",
+      "descriptionEs": "Vel. de trabajo +50%",
+      "descriptionEsMX": "Velocidad de trabajo +50%",
       "rank": 3
     },
     {
       "id": "MoveSpeed_up_3",
       "en": "Swift",
-      "es": "Imparable",
+      "es": "Velocidad sobrenatural",
+      "esMX": "Imparable",
       "descriptionEn": "Movement Speed +30%",
-      "descriptionEs": "Velocidad de movimiento +30%",
-      "rank": 3
+      "descriptionEs": "Velocidad de movimiento +30 %",
+      "descriptionEsMX": "Velocidad de movimiento +30%",
+      "rank": 4
     }
   ]
 }

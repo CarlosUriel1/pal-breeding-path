@@ -21,7 +21,7 @@ self.onmessage = async ({ data }) => {
   } catch (error) {
     self.postMessage({
       type: 'error',
-      message: error instanceof Error ? error.message : 'No se pudo leer el guardado.',
+      message: error instanceof Error ? error.message : 'save.unreadable',
     });
   }
 };

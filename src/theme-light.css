@@ -24,6 +24,10 @@
      el relleno se tinta con el mismo oro, no con amarillo palido. */
   --target: #6f5b00;
   --target-dim: rgba(184, 146, 0, 0.22);
+  /* Colores que HelpDrawer.jsx define en linea para el modo noche. */
+  --on-accent: #ffffff;
+  --note-text: #0d1a24;
+  --breed: #7a5717;
 }
 
 /* ---------- Cabecera e idioma ---------- */

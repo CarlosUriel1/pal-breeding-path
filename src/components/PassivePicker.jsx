@@ -13,31 +13,33 @@ import {
 const copy = {
   es: {
     title: 'Pasivas deseadas',
-    subtitle: 'Elige hasta 4. Solo se ofrecen las que existen en tus Pals importados.',
+    subtitle: 'Elige hasta 4. Solo aparecen las que tienen tus Pals importados.',
     search: 'Buscar en español o inglés…',
     empty: 'No hay pasivas disponibles. Importa primero un guardado con Pals.',
-    limit: 'Ya seleccionaste el máximo de 4 pasivas.',
+    noMatch: 'Ninguna pasiva coincide con la búsqueda.',
+    limit: 'Ya seleccionaste 4 pasivas, que es el máximo.',
     import: 'Añadir traducciones JSON',
-    imported: (count) => `${count} traducciones personalizadas añadidas`,
-    badFile: 'Ese archivo JSON no contiene pasivas válidas.',
+    imported: (count) => count === 1 ? '1 traducción personalizada añadida' : `${count} traducciones personalizadas añadidas`,
+    badFile: 'El archivo JSON no contiene pasivas válidas.',
     selected: 'Seleccionadas',
-    noDescription: 'Sin descripción localizada.',
+    noDescription: 'Sin descripción.',
     searchLabel: 'Buscar pasivas', clear: 'Limpiar', done: 'Hecho', close: 'Cerrar sin guardar',
-    cake: 'La ruta supone pastel especial en cada paso de crianza.',
+    cake: 'La ruta supone que usas Pastel especial en cada cruce.',
   },
   en: {
     title: 'Desired passives',
-    subtitle: 'Choose up to 4. Only passives found in your imported Pals are offered.',
+    subtitle: 'Choose up to 4. Only passives found on your imported Pals are listed.',
     search: 'Search in English or Spanish…',
     empty: 'No passives are available. Import a save with Pals first.',
-    limit: 'You already selected the maximum of 4 passives.',
+    noMatch: 'No passives match your search.',
+    limit: 'You have already selected 4 passives, the maximum.',
     import: 'Add JSON translations',
-    imported: (count) => `${count} custom translations added`,
-    badFile: 'That JSON file does not contain valid passive entries.',
+    imported: (count) => count === 1 ? '1 custom translation added' : `${count} custom translations added`,
+    badFile: 'The JSON file does not contain any valid passives.',
     selected: 'Selected',
-    noDescription: 'No localized description.',
+    noDescription: 'No description.',
     searchLabel: 'Search passives', clear: 'Clear', done: 'Done', close: 'Close without saving',
-    cake: 'The route assumes Special Cake at every breeding step.',
+    cake: 'The path assumes you use Special Cake at every breeding step.',
   },
 };
 
@@ -218,7 +220,7 @@ export default function PassivePicker({
             </button>
           );
         })}
-        {!filtered.length && <div className="picker-empty">{text.empty}</div>}
+        {!filtered.length && <div className="picker-empty">{available.length ? text.noMatch : text.empty}</div>}
       </div>
 
       <footer className="passive-dialog-footer">

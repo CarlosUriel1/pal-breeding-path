@@ -1,14 +1,14 @@
-import { palsById } from '../engine/breeding.js';
+import { palIcon, palName, palsById } from '../engine/breeding.js';
 import { createPassiveLookup, getPassiveMeta, passiveName, rankTone } from '../data/passiveCatalog.js';
 
 const copy = {
   es: {
-    empty: 'No tienes rutas guardadas todavía.', load: 'Cargar', remove: 'Borrar', imported: 'colección importada', manual: 'selección manual',
+    empty: 'Todavía no tienes rutas guardadas.', load: 'Abrir', remove: 'Borrar', imported: 'colección importada', manual: 'selección manual',
     crosses: (name, count) => `${name} en ${count} cruce${count === 1 ? '' : 's'} planificado${count === 1 ? '' : 's'}`,
-    unavailable: 'Importa de nuevo la colección original para recalcular esta ruta.',
+    unavailable: 'Vuelve a importar la colección original para recalcular esta ruta.',
   },
   en: {
-    empty: 'You do not have saved paths yet.', load: 'Load', remove: 'Delete', imported: 'imported collection', manual: 'manual selection',
+    empty: 'You have no saved paths yet.', load: 'Open', remove: 'Delete', imported: 'imported collection', manual: 'manual selection',
     crosses: (name, count) => `${name} in ${count} planned breeding step${count === 1 ? '' : 's'}`,
     unavailable: 'Import the original collection again to recalculate this path.',
   },
@@ -28,11 +28,11 @@ export default function SavedPlans({ saved, onLoad, onDelete, language, customPa
           ? item.collectionFingerprint === collectionFingerprint
           : item.collectionImportedAt === collectionImportedAt));
         const title = Number.isFinite(item.breedingCount)
-          ? text.crosses(target.name, item.breedingCount)
-          : item.name || target.name;
+          ? text.crosses(palName(target, language), item.breedingCount)
+          : item.name || palName(target, language);
         return (
           <article className="saved-item saved-plan" key={item.id}>
-            <img src={`/pals/${target.icon}.png`} alt={target.name} />
+            <img src={palIcon(target)} alt="" />
             <span className="title">
               {title}
               <div className="saved-passives">

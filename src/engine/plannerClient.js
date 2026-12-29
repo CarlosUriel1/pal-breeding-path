@@ -1,4 +1,10 @@
+import { codedError } from '../messageCode.js';
+
 let requestCounter = 0;
+// El worker se conserva entre búsquedas: crearlo obliga a leer los datos y rehacer la tabla de cruces.
+let idleWorker = null;
+
+const createWorker = () => new Worker(new URL('./planner.worker.js', import.meta.url), { type: 'module' });
 
 export function requestCollectionPlan(input, { signal, onProgress } = {}) {
   return new Promise((resolve, reject) => {
@@ -8,10 +14,16 @@ export function requestCollectionPlan(input, { signal, onProgress } = {}) {
     }
 
     const requestId = ++requestCounter;
-    const worker = new Worker(new URL('./planner.worker.js', import.meta.url), { type: 'module' });
-    const finish = (callback, value) => {
+    const worker = idleWorker || createWorker();
+    idleWorker = null;
+    const finish = (callback, value, reusable = false) => {
       signal?.removeEventListener('abort', cancel);
-      worker.terminate();
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.onmessageerror = null;
+      // Un worker ocupado no atiende mensajes, así que cancelar exige terminarlo.
+      if (reusable && !idleWorker) idleWorker = worker;
+      else worker.terminate();
       callback(value);
     };
     const cancel = () => finish(reject, new DOMException('Planning cancelled.', 'AbortError'));
@@ -22,11 +34,11 @@ export function requestCollectionPlan(input, { signal, onProgress } = {}) {
         onProgress?.(data.progress);
         return;
       }
-      if (data.type === 'result') finish(resolve, data.result);
-      else if (data.type === 'error') finish(reject, new Error(data.message || 'Collection planner failed.'));
+      if (data.type === 'result') finish(resolve, data.result, true);
+      else if (data.type === 'error') finish(reject, new Error(data.message || 'planner.failed'), true);
     };
-    worker.onerror = (event) => finish(reject, new Error(event?.message || 'The collection planner stopped unexpectedly.'));
-    worker.onmessageerror = () => finish(reject, new Error('The collection planner returned an unreadable result.'));
+    worker.onerror = () => finish(reject, codedError('planner.stopped'));
+    worker.onmessageerror = () => finish(reject, codedError('planner.unreadable'));
     signal?.addEventListener('abort', cancel, { once: true });
     worker.postMessage({ type: 'plan', requestId, input });
   });
