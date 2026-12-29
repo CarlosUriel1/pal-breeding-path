@@ -2,6 +2,7 @@
   "name": "pal-breeding-path",
   "private": true,
   "version": "0.1.0",
+  "description": "Planificador de crianza de Palworld con tus propios Pals / Palworld breeding planner for the Pals you own",
   "type": "module",
   "scripts": {
     "dev": "vite",
